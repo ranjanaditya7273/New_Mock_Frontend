@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Search, Trash2, BookOpen, Clock, CheckCircle2 } from 'lucide-react';
 import { getAllBooksFromLocal, updateBookInLocal, getAllResults } from '../db';
@@ -11,11 +11,32 @@ const Topic = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [allBooks, setAllBooks] = useState([]);
   const [quizResults, setQuizResults] = useState({});
+  const topicRefs = useRef({});
 
   useEffect(() => {
     loadTopics();
     loadResults();
   }, [bookName, subjectName]);
+
+  // Wapas aane par pichle quiz par auto-scroll karne ke liye
+  useEffect(() => {
+    const lastTopic = sessionStorage.getItem('lastVisitedTopic');
+    if (lastTopic && topics.length > 0) {
+      setTimeout(() => {
+        const element = topicRefs.current[lastTopic];
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        sessionStorage.removeItem('lastVisitedTopic');
+      }, 300);
+    }
+  }, [topics]);
+
+  // Quiz start karne se pehle uska naam save karne ka helper function
+  const openQuiz = (topicName, url) => {
+    sessionStorage.setItem('lastVisitedTopic', topicName);
+    navigate(url);
+  };
 
   const loadTopics = async () => {
     try {
@@ -108,7 +129,11 @@ const Topic = () => {
           const cleanTopicName = topic.topicName.replace(/^\d+\.\s*/, '');
 
           return (
-            <div key={index} className={`topic-item-card ${res ? 'completed-card' : ''}`}>
+            <div 
+              key={index} 
+              ref={(el) => (topicRefs.current[topic.topicName] = el)}
+              className={`topic-item-card ${res ? 'completed-card' : ''}`}
+            >
               <div className={`ready-status-bar ${res ? 'status-completed' : ''}`}>
                 {res ? (
                   // Change 2: Dynamic Time display
@@ -130,13 +155,22 @@ const Topic = () => {
                 </div>
 
                 <div className="topic-actions-group">
-                  <button className="btn-timing" onClick={() => navigate(`/quiz/${bookName}/${subjectName}/${encodeURIComponent(topic.topicName)}?mode=timing`)}>
+                  <button 
+                    className="btn-timing" 
+                    onClick={() => openQuiz(topic.topicName, `/quiz/${bookName}/${subjectName}/${encodeURIComponent(topic.topicName)}?mode=timing`)}
+                  >
                     <Clock size={16} /> Timing Test
                   </button>
-                  <button className="btn-start" onClick={() => navigate(`/quiz/${bookName}/${subjectName}/${encodeURIComponent(topic.topicName)}`)}>
+                  <button 
+                    className="btn-start" 
+                    onClick={() => openQuiz(topic.topicName, `/quiz/${bookName}/${subjectName}/${encodeURIComponent(topic.topicName)}`)}
+                  >
                     {res ? "Retake" : "Start"}
                   </button>
-                  <button className="btn-practice" onClick={() => navigate(`/quiz/${bookName}/${subjectName}/${encodeURIComponent(topic.topicName)}?mode=practice`)}>
+                  <button 
+                    className="btn-practice" 
+                    onClick={() => openQuiz(topic.topicName, `/quiz/${bookName}/${subjectName}/${encodeURIComponent(topic.topicName)}?mode=practice`)}
+                  >
                     <BookOpen size={16} /> Practice
                   </button>
                 </div>
